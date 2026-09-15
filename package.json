@@ -1,6 +1,6 @@
 {
   "name": "pm2-zabbix",
-  "version": "0.3.2",
+  "version": "0.5.0",
   "description": "a pm2 monitoring utility for Zabbix that runs in the background",
   "keywords": [
     "zabbix",
@@ -14,7 +14,7 @@
     "url": "https://github.com/greatcare/pm2-zabbix.git"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node test/smoke.js",
     "jsdoc": "scripts/jsdoc.sh"
   },
   "bin": {
@@ -22,12 +22,15 @@
   },
   "author": "greatcare software <npm@greatcare.pl>",
   "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "bunyan": "^1.8.10",
     "minimist": "^1.2.0",
-    "pidusage": "^1.0.1",
-    "pm2": "^2.1.0",
+    "pidusage": "^4.0.1",
+    "pm2": "^5 || ^7",
     "when": "^3.7.7",
-    "zabbix-sender": "github:greatcare/node-zabbix-sender#v0.3.0"
+    "zabbix-sender": "git+https://github.com/greatcare/node-zabbix-sender.git#v0.3.0"
   }
 }
