@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 
-var PM2Tracker = require('./lib/PM2Tracker');
-var ZabbixDataProvider = require('./lib/ZabbixDataProvider');
-var PM2ZabbixMonitor = require('./lib/PM2ZabbixMonitor');
-
 var ZabbixSender = require('zabbix-sender');
 var minimist = require('minimist');
 var os = require('os');
+var fs = require('fs');
 var bunyan = require('bunyan');
 
 var argv = minimist(process.argv.slice(2));
 var hostname = os.hostname();
+var config = argv.config || process.env.ZABBIX_CONFIG ||
+	(!fs.existsSync('/etc/zabbix/zabbix_agentd.conf') &&
+	 fs.existsSync('/etc/zabbix/zabbix_agent2.conf') ?
+		'/etc/zabbix/zabbix_agent2.conf' : '/etc/zabbix/zabbix_agentd.conf');
 
 if (argv.help || argv.usage) {
 	console.log('# PM2 monitoring tool for Zabbix');
@@ -21,10 +22,15 @@ if (argv.help || argv.usage) {
 	console.log('\t--discover - instead of running constantly, print JSON in Zabbix discovery format and exit');
 	console.log('\t  (This is typically used as the command part for the pm2.processes UserParameter.)');
 	console.log('\t--hostname=<hostname> - Use <hostname> instead of the system\'s hostname');
-	console.log('\t--server=<server> - Connect to Zabbix at <server> instead of the default 127.0.0.1');
+	console.log('\t--server=<server> - Override ServerActive from the configuration');
+	console.log('\t--config=<path> - Agent/sender configuration (or ZABBIX_CONFIG); detects Agent 2 when the classic configuration is absent');
 	console.log('\t--debug - Enable printing of console messages at runtime');
 	process.exit(0);
 }
+
+var PM2Tracker = require('./lib/PM2Tracker');
+var ZabbixDataProvider = require('./lib/ZabbixDataProvider');
+var PM2ZabbixMonitor = require('./lib/PM2ZabbixMonitor');
 
 // If we're going to output JSON, we don't want to mix it with log output.
 // This means we need to push the logs elsewhere.
@@ -37,6 +43,7 @@ var logger = bunyan.createLogger({
 });
 
 var sender = new ZabbixSender({
+	config: config,
 	hostname: argv.hostname || hostname,
 	server: argv.server || undefined,
 	logger: logger
