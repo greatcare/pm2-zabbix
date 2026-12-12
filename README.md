@@ -17,7 +17,7 @@ pm2-zabbix operates in two ways: as a script called by the Agent used for item d
 
 ### Prerequisites
 
-This module relies on having the `zabbix_sender` binary installed, and on `/etc/zabbix/zabbix_agentd.conf` being present on the system. Both typically come with a `zabbix-agent` package for your Linux distribution (some repositories may split this into two separate packages - `zabbix-agent` and `zabbix-sender`). It has been tested with Zabbix 3.0.
+This module requires the `zabbix_sender` binary and a Zabbix agent configuration. It supports Agent 2 and the classic agent. Install the sender using your distribution's package manager (it may be a separate `zabbix-sender` package). The bundled template targets Zabbix 7.4; the collector has been updated for Node.js 24 and PM2 7.
 
 ### Installing
 
@@ -57,13 +57,13 @@ The above is a JSON object compatible with the Zabbix LLD protocol. It tells us 
 
 ### Testing Zabbix connectivity
 
-The asynchronous background monitoring protocol uses `zabbix_sender` to send data items to the server. By default, configuration parameters are taken from `/etc/zabbix/zabbix_agentd.conf`, including the server address and the authentication credentials. The monitoring mode can be started using:
+The asynchronous background monitoring protocol uses `zabbix_sender` to send data items to the server. By default, configuration parameters are taken from `/etc/zabbix/zabbix_agentd.conf`, as before. If that file is absent and `/etc/zabbix/zabbix_agent2.conf` exists, the Agent 2 configuration is used instead, including its server address and authentication settings. Use `--config=/path/to/config` (or `ZABBIX_CONFIG`) to select another file. The monitor user must be able to read it and any referenced TLS key. Use the existing `--hostname` option if the Zabbix technical hostname differs from the system hostname. The monitoring mode can be started using:
 ```
 $ pm2-zabbix --monitor
 ```
 (add --debug for additional logging)
 
-The above launches a process that connects to the current user's PM2 instance (or launches a new one if necessary) and starts sending updates in the background.
+The above launches a process that connects to the current user's PM2 instance (or launches a new one if necessary) and starts sending updates in the background. For a custom PM2 directory, set the same `PM2_HOME` for both the monitor and discovery.
 
 
 ### Running the monitoring daemon
@@ -74,13 +74,13 @@ An example sysvinit script and a systemd unit file are provided in the `install/
 
 ### Configuring the Zabbix Agent
 
-For the monitoring server to know what processes exist on the PM2 host, it needs to perform [Low-Level Discovery](https://www.zabbix.com/documentation/3.0/manual/discovery/low_level_discovery). A special data item is appointed that the Zabbix Agent will query. On the target host, the item must be defined as a `UserParameter`. An example configuration file that accomplishes this is provided in the `install/zabbix-agent/` directory - install it as `/etc/zabbix/zabbix_agentd.d/pm2-zabbix.conf`.
+For the monitoring server to know what processes exist on the PM2 host, it needs to perform [Low-Level Discovery](https://www.zabbix.com/documentation/7.4/en/manual/discovery/low_level_discovery). A special data item is appointed that the Zabbix Agent will query. On the target host, the item must be defined as a `UserParameter`. An example configuration file that accomplishes this is provided in the `install/zabbix-agent/` directory - install it in a directory included by your agent configuration, usually `/etc/zabbix/zabbix_agent2.d/` for Agent 2 or `/etc/zabbix/zabbix_agentd.d/` for the classic agent. Adapt the example username and executable path for your installation, as before, then restart the agent.
 
 ### Configuring the Zabbix Server
 
 A template needs to be installed (and assigned to a host) that tells Zabbix of the possible items to monitor, and establishes a default set of triggers and discovery rules for dynamically finding processes.
 
-The default template file can be found in `install/zabbix-server/` - upload it via the Zabbix management  web UI and assign it to the hosts that you intend to be monitoring PM2 on. Appropriate keys will be created automatically.
+The default template file can be found in `install/zabbix-server/` - upload it via the Zabbix management  web UI and assign it to the hosts that you intend to be monitoring PM2 on. Appropriate keys will be created automatically. The discovery rule uses active agent checks. Existing item keys, value types, history/trend periods, trigger severities and thresholds are retained; process names and units are corrected. Template expressions are updated to Zabbix 7.4 syntax, and the daemon status check uses the `offline` value returned by the collector.
 
 ## Logging
 
@@ -92,6 +92,10 @@ LOG_LEVEL=info pm2-zabbix --monitor
 By default, the `warn` level is used - only errors/warnings result in log messages. Try debug/trace for more under-the-hood insight (`trace` also enables execution log of the underlying `zabbix_sender` binary). The log can be piped through the bunyan CLI tool for prettier formatting.
 
 Note that, in `--discover` mode, in order to avoid amalgamating discovery JSON output for Zabbix and the log output, all logs are sent to `stderr` instead.
+
+## Tests
+
+From a source checkout, run `npm ci` and `npm test` (the template test uses Python 3's standard XML parser). `npm run test:integration` starts disposable PM2 processes in an isolated `PM2_HOME`, checks discovery and captures two sender cycles. It requires local Unix sockets and does not use your application daemon.
 
 ## Troubleshooting
 
